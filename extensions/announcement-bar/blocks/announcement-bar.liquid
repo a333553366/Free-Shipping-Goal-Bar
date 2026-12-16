@@ -1,0 +1,171 @@
+{% assign cfg = app.metafields.shipping_goal_bar.settings.value %}
+
+{% if cfg != blank and cfg.active %}
+<div
+  id="fsgb-root"
+  style="
+    display: none;
+    background-color: {{ cfg.bgColor | default: '#111827' }};
+    color: {{ cfg.textColor | default: '#ffffff' }};
+    font-size: {{ cfg.fontSize | default: '14' }}px;
+    padding: 10px 40px 10px 16px;
+    text-align: center;
+    position: {% if cfg.sticky %}sticky{% else %}relative{% endif %};
+    top: 0;
+    z-index: 99999;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  "
+>
+  <div style="max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+    <div style="display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px;">
+      <span id="fsgb-msg" style="font-weight: 600;"></span>
+      {% if cfg.linkType != 'none' and cfg.linkUrl != blank and cfg.ctaText != blank %}
+        <a
+          id="fsgb-cta"
+          href="{{ cfg.linkUrl }}"
+          {% if cfg.openInNewTab %}target="_blank" rel="noopener noreferrer"{% endif %}
+          style="
+            background-color: {{ cfg.btnBgColor | default: '#ffffff' }};
+            color: {{ cfg.btnTextColor | default: '#111827' }};
+            font-size: 12px;
+            font-weight: 700;
+            padding: 3px 12px;
+            border-radius: 999px;
+            text-decoration: none;
+            line-height: 1.4;
+          "
+        >{{ cfg.ctaText }}</a>
+      {% endif %}
+    </div>
+
+    {% if cfg.showProgressBar %}
+      <div style="width: 100%; max-width: 360px; height: 6px; background: rgba(255,255,255,0.22); border-radius: 999px; overflow: hidden;">
+        <div
+          id="fsgb-fill"
+          style="
+            width: 0%;
+            height: 100%;
+            background-color: {{ cfg.barFillColor | default: '#10b981' }};
+            border-radius: 999px;
+            transition: width 0.35s ease;
+          "
+        ></div>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if cfg.dismissible %}
+    <button
+      id="fsgb-close"
+      type="button"
+      aria-label="Close shipping bar"
+      style="
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: transparent;
+        border: none;
+        color: inherit;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        opacity: 0.75;
+        padding: 4px;
+      "
+    >&times;</button>
+  {% endif %}
+</div>
+
+<script>
+  (function () {
+    var cfg = {{ cfg | json }};
+    var root = document.getElementById("fsgb-root");
+    if (!root || !cfg) return;
+
+    var STORAGE_KEY = "fsgb_dismissed_v1";
+    if (cfg.dismissible && sessionStorage.getItem(STORAGE_KEY) === "1") {
+      return;
+    }
+
+    var msgEl = document.getElementById("fsgb-msg");
+    var fillEl = document.getElementById("fsgb-fill");
+    var ctaEl = document.getElementById("fsgb-cta");
+    var closeBtn = document.getElementById("fsgb-close");
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", function () {
+        root.style.display = "none";
+        sessionStorage.setItem(STORAGE_KEY, "1");
+      });
+    }
+
+    var threshold = parseFloat(cfg.threshold);
+    if (isNaN(threshold) || threshold <= 0) threshold = 50;
+    var symbol = cfg.currencySymbol || "$";
+
+    function formatMoney(amount) {
+      return symbol + amount.toFixed(2);
+    }
+
+    function render(cartTotalCents) {
+      var cartTotal = (Number(cartTotalCents) || 0) / 100;
+      var remaining = Math.max(0, threshold - cartTotal);
+      var pct = Math.min(100, Math.max(0, (cartTotal / threshold) * 100));
+
+      var text = "";
+      if (cartTotal <= 0) {
+        text = (cfg.initialMessage || "Free shipping on orders over {amount}!")
+          .replace(/\{amount\}/g, formatMoney(threshold));
+      } else if (remaining > 0) {
+        text = (cfg.progressMessage || "Add {amount} more to unlock FREE shipping!")
+          .replace(/\{amount\}/g, formatMoney(remaining));
+      } else {
+        text = cfg.unlockedMessage || "Congrats! You unlocked FREE shipping!";
+      }
+
+      if (msgEl) msgEl.textContent = text;
+      if (fillEl) fillEl.style.width = pct.toFixed(1) + "%";
+      if (ctaEl) ctaEl.style.display = remaining <= 0 && cartTotal > 0 ? "none" : "inline-block";
+      root.style.display = "block";
+    }
+
+    function refreshCart() {
+      fetch("/cart.js", { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (cart) { render(cart.total_price); })
+        .catch(function () { render(0); });
+    }
+
+    // 监听主题 AJAX 加购/改数量，实时更新进度条
+    var origFetch = window.fetch;
+    if (origFetch) {
+      window.fetch = function () {
+        var url = typeof arguments[0] === "string" ? arguments[0] : (arguments[0] && arguments[0].url) || "";
+        var p = origFetch.apply(this, arguments);
+        if (url.indexOf("/cart/add") !== -1 || url.indexOf("/cart/change") !== -1 || url.indexOf("/cart/update") !== -1 || url.indexOf("/cart/clear") !== -1) {
+          p.then(function () { setTimeout(refreshCart, 250); });
+        }
+        return p;
+      };
+    }
+
+    refreshCart();
+  })();
+</script>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Free Shipping Goal Bar",
+  "target": "body",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Configure threshold, messages, and colors inside the Free Shipping Goal Bar app."
+    }
+  ]
+}
+{% endschema %}
