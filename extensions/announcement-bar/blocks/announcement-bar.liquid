@@ -85,6 +85,11 @@
     var root = document.getElementById("fsgb-root");
     if (!root || !cfg) return;
 
+    // 关键修复：target: "body" 默认渲染在页脚前，主动移动到 body 最顶部
+    if (document.body && document.body.firstElementChild !== root) {
+      document.body.prepend(root);
+    }
+
     var STORAGE_KEY = "fsgb_dismissed_v1";
     if (cfg.dismissible && sessionStorage.getItem(STORAGE_KEY) === "1") {
       return;

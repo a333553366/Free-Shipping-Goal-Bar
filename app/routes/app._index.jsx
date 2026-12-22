@@ -230,7 +230,7 @@ export default function FreeShippingBarAdmin() {
   const isSaving = navigation.state === "submitting";
   const [form, setForm] = useState(settings);
   const [showBanner, setShowBanner] = useState(false);
-  const [previewStage, setPreviewStage] = useState("progress"); // initial | progress | unlocked
+  const [previewStage, setPreviewStage] = useState("progress");
 
   useEffect(() => {
     if (actionData) {
@@ -246,7 +246,8 @@ export default function FreeShippingBarAdmin() {
     if (newType === "none") {
       setForm((prev) => ({ ...prev, linkType: "none", linkUrl: "" }));
     } else if (newType === "product") {
-      const firstHandle = form.selectedProductHandle || (products[0]?.value ?? "");
+      const firstHandle =
+        form.selectedProductHandle || (products[0]?.value ?? "");
       setForm((prev) => ({
         ...prev,
         linkType: "product",
@@ -287,6 +288,7 @@ export default function FreeShippingBarAdmin() {
   };
 
   const themeEditorUrl = `https://${shop}/admin/themes/current/editor?context=apps`;
+  const shippingSettingsUrl = `https://${shop}/admin/settings/shipping`;
   const productOptions = [
     { label: "-- Choose a store product --", value: "" },
     ...products,
@@ -330,9 +332,26 @@ export default function FreeShippingBarAdmin() {
           url: themeEditorUrl,
           external: true,
         },
+        {
+          content: "Shipping & Delivery Settings",
+          url: shippingSettingsUrl,
+          external: true,
+        },
       ]}
     >
       <BlockStack gap="500">
+        <Banner title="Important: Display banner vs. actual checkout shipping" tone="info">
+          <p>
+            This app controls the storefront free shipping goal banner only and does not
+            automatically modify Shopify shipping rates. Make sure your matching free shipping
+            rate is configured in{" "}
+            <a href={shippingSettingsUrl} target="_blank" rel="noreferrer">
+              Settings &rarr; Shipping and delivery
+            </a>
+            .
+          </p>
+        </Banner>
+
         {showBanner && actionData?.ok && (
           <Banner
             title="Shipping bar settings saved"
@@ -344,6 +363,10 @@ export default function FreeShippingBarAdmin() {
               <strong>Free Shipping Goal Bar</strong> is toggled ON in{" "}
               <a href={themeEditorUrl} target="_blank" rel="noreferrer">
                 Theme Editor &rarr; App embeds
+              </a>{" "}
+              and verify your free shipping rule in{" "}
+              <a href={shippingSettingsUrl} target="_blank" rel="noreferrer">
+                Shipping &amp; delivery
               </a>
               .
             </p>
@@ -538,6 +561,7 @@ export default function FreeShippingBarAdmin() {
                       min="1"
                       value={form.threshold}
                       onChange={(val) => updateField("threshold", val)}
+                      helpText="Updates the storefront banner only; set matching shipping rules in Shipping & delivery."
                       autoComplete="off"
                     />
                   </Box>
